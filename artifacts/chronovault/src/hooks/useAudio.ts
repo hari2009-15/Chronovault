@@ -1,206 +1,172 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useRef } from 'react';
 
-// Singleton audio state
 let ctx: AudioContext | null = null;
-let ambientNodes: { oscillators: OscillatorNode[], gains: GainNode[], lfo: OscillatorNode, lfoGain: GainNode } | null = null;
-let isMutedGlobal = false;
-let initialized = false;
+let ambientInterval: ReturnType<typeof setInterval> | null = null;
+let masterGain: GainNode | null = null;
+let isMutedGlobal = (() => {
+  try { return localStorage.getItem("chronovault_muted") === "true"; } catch { return false; }
+})();
+
+const MELODY = [
+  523.25, 659.25, 783.99, 1046.5,
+  783.99, 659.25, 587.33, 739.99,
+  880.00, 1174.66, 880.00, 739.99,
+  659.25, 783.99, 987.77, 783.99,
+];
+const BEAT_MS = 280;
+
+function getCtx(): AudioContext | null {
+  if (!ctx) {
+    const C = window.AudioContext || (window as any).webkitAudioContext;
+    if (C) ctx = new C();
+  }
+  if (ctx?.state === 'suspended') ctx.resume();
+  return ctx;
+}
+
+function playNote(freq: number, vol: number, duration: number, type: OscillatorType = 'sine', delay = 0) {
+  const c = getCtx();
+  if (!c || isMutedGlobal) return;
+  const osc = c.createOscillator();
+  const gain = c.createGain();
+  const mg = masterGain ?? c.destination;
+  osc.type = type;
+  osc.frequency.value = freq;
+  const start = c.currentTime + delay;
+  gain.gain.setValueAtTime(0, start);
+  gain.gain.linearRampToValueAtTime(vol, start + 0.03);
+  gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+  osc.connect(gain);
+  gain.connect(mg);
+  osc.start(start);
+  osc.stop(start + duration);
+}
 
 export function useAudio() {
+  const mutedState = useRef(isMutedGlobal);
+  const melodyStep = useRef(0);
+
   const initCtx = useCallback(() => {
-    if (!initialized) {
-      initialized = true;
-      const storedMute = localStorage.getItem("chronovault_muted");
-      if (storedMute === "true") {
-        isMutedGlobal = true;
-      }
+    const c = getCtx();
+    if (!c) return;
+    if (!masterGain) {
+      masterGain = c.createGain();
+      masterGain.gain.value = 0.7;
+      masterGain.connect(c.destination);
     }
-    
-    if (!ctx) {
-      const CtxClass = window.AudioContext || (window as any).webkitAudioContext;
-      if (CtxClass) {
-        ctx = new CtxClass();
+  }, []);
+
+  const startAmbient = useCallback(() => {
+    if (ambientInterval) return;
+    initCtx();
+
+    let step = melodyStep.current;
+
+    const playBeat = () => {
+      if (isMutedGlobal) return;
+      const freq = MELODY[step % MELODY.length];
+      playNote(freq, 0.12, BEAT_MS * 0.85 / 1000, 'sine');
+      // Soft harmony a third below
+      playNote(freq * 0.75, 0.045, BEAT_MS * 0.7 / 1000, 'sine');
+      // Subtle bass on every 4th beat
+      if (step % 4 === 0) {
+        playNote(freq / 4, 0.08, BEAT_MS * 1.8 / 1000, 'sine');
       }
-    }
-    if (ctx && ctx.state === 'suspended') {
-      ctx.resume();
+      step++;
+      melodyStep.current = step;
+    };
+
+    playBeat();
+    ambientInterval = setInterval(playBeat, BEAT_MS);
+  }, [initCtx]);
+
+  const stopAmbient = useCallback(() => {
+    if (ambientInterval) {
+      clearInterval(ambientInterval);
+      ambientInterval = null;
     }
   }, []);
 
   const toggleMute = useCallback(() => {
     isMutedGlobal = !isMutedGlobal;
-    localStorage.setItem("chronovault_muted", String(isMutedGlobal));
-    
-    if (isMutedGlobal && ambientNodes && ctx) {
-      ambientNodes.gains.forEach(g => {
-        g.gain.setTargetAtTime(0, ctx!.currentTime, 0.1);
-      });
-    } else if (!isMutedGlobal && ambientNodes && ctx) {
-       ambientNodes.gains[0].gain.setTargetAtTime(0.08, ctx.currentTime, 0.1);
-       ambientNodes.gains[1].gain.setTargetAtTime(0.05, ctx.currentTime, 0.1);
-       ambientNodes.gains[2].gain.setTargetAtTime(0.03, ctx.currentTime, 0.1);
-       ambientNodes.gains[3].gain.setTargetAtTime(0.01, ctx.currentTime, 0.1);
+    mutedState.current = isMutedGlobal;
+    try { localStorage.setItem("chronovault_muted", String(isMutedGlobal)); } catch {}
+    if (isMutedGlobal) {
+      stopAmbient();
+    } else {
+      startAmbient();
     }
+    return isMutedGlobal;
+  }, [startAmbient, stopAmbient]);
+
+  const isMuted = useCallback(() => isMutedGlobal, []);
+
+  const playBootBeep = useCallback(() => playNote(880, 0.15, 0.06, 'sine'), []);
+  const playKeyClick = useCallback(() => playNote(1400, 0.06, 0.025, 'sine'), []);
+  const playButtonHover = useCallback(() => playNote(660, 0.04, 0.04, 'sine'), []);
+  const playAlarmFlash = useCallback(() => playNote(880, 0.18, 0.12, 'square'), []);
+
+  const playWrongPassword = useCallback(() => {
+    playNote(300, 0.2, 0.15, 'sawtooth', 0);
+    playNote(220, 0.2, 0.2, 'sawtooth', 0.12);
+    playNote(160, 0.18, 0.3, 'sawtooth', 0.22);
   }, []);
 
-  const isMuted = () => isMutedGlobal;
-
-  const playTone = useCallback((freq: number, type: OscillatorType, duration: number, vol: number, glideTo?: number, glideTime?: number) => {
-    if (isMutedGlobal) return;
-    initCtx();
-    if (!ctx) return;
-
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, ctx.currentTime);
-    if (glideTo && glideTime) {
-      osc.frequency.exponentialRampToValueAtTime(glideTo, ctx.currentTime + glideTime);
-    }
-
-    gain.gain.setValueAtTime(0, ctx.currentTime);
-    gain.gain.linearRampToValueAtTime(vol, ctx.currentTime + 0.05);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
-
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-
-    osc.start();
-    osc.stop(ctx.currentTime + duration);
-  }, [initCtx]);
-
-  const playBootBeep = useCallback(() => playTone(880, 'sine', 0.05, 0.2), [playTone]);
-  const playKeyClick = useCallback(() => playTone(1200, 'sine', 0.02, 0.1), [playTone]);
-  const playWrongPassword = useCallback(() => playTone(440, 'triangle', 0.4, 0.3, 110, 0.4), [playTone]);
-  const playAlarmFlash = useCallback(() => playTone(880, 'square', 0.15, 0.2), [playTone]);
-  const playButtonHover = useCallback(() => playTone(600, 'sine', 0.03, 0.05), [playTone]);
-
   const playCorrectPassword = useCallback(() => {
-    if (isMutedGlobal) return;
-    initCtx();
-    if (!ctx) return;
-
-    const notes = [261, 329, 392, 523];
-    notes.forEach((freq, i) => {
-      setTimeout(() => {
-        playTone(freq, 'sine', 0.3, 0.3);
-      }, i * 100);
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+      setTimeout(() => playNote(f, 0.22, 0.35, 'sine'), i * 90);
     });
-  }, [initCtx, playTone]);
+  }, []);
 
   const playVaultOpening = useCallback(() => {
-    if (isMutedGlobal) return;
-    initCtx();
-    if (!ctx) return;
-
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
+    const c = getCtx();
+    if (!c || isMutedGlobal) return;
+    const mg = masterGain ?? c.destination;
+    // Rumble
+    const osc = c.createOscillator();
+    const gain = c.createGain();
     osc.type = 'sawtooth';
-    osc.frequency.value = 80;
-    
-    gain.gain.setValueAtTime(0, ctx.currentTime);
-    gain.gain.linearRampToValueAtTime(0.4, ctx.currentTime + 0.3);
-    gain.gain.linearRampToValueAtTime(0, ctx.currentTime + 1.3);
-
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + 1.3);
-
-    const bufferSize = ctx.sampleRate * 0.5;
-    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < bufferSize; i++) {
-      data[i] = Math.random() * 2 - 1;
-    }
-    const noise = ctx.createBufferSource();
-    noise.buffer = buffer;
-    const noiseGain = ctx.createGain();
-    noiseGain.gain.setValueAtTime(0.3, ctx.currentTime);
-    noiseGain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.5);
-    noise.connect(noiseGain);
-    noiseGain.connect(ctx.destination);
+    osc.frequency.value = 60;
+    gain.gain.setValueAtTime(0, c.currentTime);
+    gain.gain.linearRampToValueAtTime(0.35, c.currentTime + 0.25);
+    gain.gain.linearRampToValueAtTime(0, c.currentTime + 1.4);
+    osc.connect(gain); gain.connect(mg);
+    osc.start(); osc.stop(c.currentTime + 1.4);
+    // Noise burst
+    const buf = c.createBuffer(1, c.sampleRate * 0.4, c.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const noise = c.createBufferSource();
+    noise.buffer = buf;
+    const ng = c.createGain();
+    ng.gain.setValueAtTime(0.25, c.currentTime);
+    ng.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.4);
+    noise.connect(ng); ng.connect(mg);
     noise.start();
-  }, [initCtx]);
+  }, []);
 
   const playVictoryFanfare = useCallback(() => {
-    if (isMutedGlobal) return;
-    initCtx();
-    const notes = [261, 329, 392, 523, 659, 784, 1046];
-    notes.forEach((freq, i) => {
-      setTimeout(() => {
-        playTone(freq, 'sine', i === notes.length - 1 ? 1.0 : 0.15, 0.25);
-      }, i * 150);
+    [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98].forEach((f, i) => {
+      setTimeout(() => playNote(f, 0.22, 0.4, 'sine'), i * 130);
     });
-  }, [initCtx, playTone]);
-
-  const startAmbient = useCallback(() => {
-    if (ambientNodes || isMutedGlobal) return;
-    initCtx();
-    if (!ctx) return;
-
-    const freqs = [55, 82.5, 110, 440];
-    const vols = [0.08, 0.05, 0.03, 0.01];
-    
-    const oscillators: OscillatorNode[] = [];
-    const gains: GainNode[] = [];
-
-    const masterGain = ctx.createGain();
-    masterGain.gain.value = 1;
-    masterGain.connect(ctx.destination);
-
-    const lfo = ctx.createOscillator();
-    lfo.type = 'sine';
-    lfo.frequency.value = 0.08;
-    const lfoGain = ctx.createGain();
-    lfoGain.gain.value = 0.05;
-    lfo.connect(lfoGain);
-
-    freqs.forEach((freq, i) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.value = freq;
-      
-      osc.detune.value = (Math.random() - 0.5) * 10;
-
-      gain.gain.value = vols[i];
-      lfoGain.connect(gain.gain);
-
-      osc.connect(gain);
-      gain.connect(masterGain);
-      
-      osc.start();
-      oscillators.push(osc);
-      gains.push(gain);
-    });
-    
-    lfo.start();
-
-    ambientNodes = { oscillators, gains, lfo, lfoGain };
-  }, [initCtx]);
-
-  const stopAmbient = useCallback(() => {
-    if (!ambientNodes) return;
-    ambientNodes.oscillators.forEach(o => o.stop());
-    ambientNodes.lfo.stop();
-    ambientNodes = null;
+    setTimeout(() => {
+      [523.25, 659.25, 783.99].forEach((f) => playNote(f, 0.15, 1.2, 'sine'));
+    }, 130 * 6 + 100);
   }, []);
 
   return {
+    initCtx,
+    startAmbient,
+    stopAmbient,
+    toggleMute,
+    isMuted,
     playBootBeep,
     playKeyClick,
+    playButtonHover,
+    playAlarmFlash,
     playWrongPassword,
     playCorrectPassword,
     playVaultOpening,
-    playAlarmFlash,
-    playButtonHover,
     playVictoryFanfare,
-    startAmbient,
-    stopAmbient,
-    isMuted,
-    toggleMute,
-    initCtx
   };
 }

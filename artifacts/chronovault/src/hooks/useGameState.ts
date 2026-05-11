@@ -17,18 +17,16 @@ const DEFAULT_STATE: GameState = {
 export function useGameState() {
   const [gameState, setGameState] = useState<GameState>(() => {
     try {
-      const saved = localStorage.getItem(SAVE_KEY);
-      if (saved) {
-        return JSON.parse(saved);
-      }
-    } catch (e) {
-      console.error("Failed to load progress", e);
-    }
+      const saved = sessionStorage.getItem(SAVE_KEY);
+      if (saved) return JSON.parse(saved);
+    } catch {}
     return DEFAULT_STATE;
   });
 
   useEffect(() => {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(gameState));
+    try {
+      sessionStorage.setItem(SAVE_KEY, JSON.stringify(gameState));
+    } catch {}
   }, [gameState]);
 
   const unlockVault = (id: number) => {

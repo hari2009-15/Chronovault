@@ -14,16 +14,17 @@ type Screen = 'boot' | 'lobby' | 'challenge' | 'victory';
 
 function App() {
   const { gameState, unlockVault, markBootSeen, resetProgress, hasProgress } = useGameState();
-  const { isMuted, toggleMute, startAmbient, initCtx } = useAudio();
-  
+  const { toggleMute, isMuted, startAmbient, initCtx } = useAudio();
+
+  const [muted, setMuted] = useState<boolean>(isMuted());
   const [currentScreen, setCurrentScreen] = useState<Screen>(
-    !gameState.hasSeenBoot ? 'boot' : 
+    !gameState.hasSeenBoot ? 'boot' :
     gameState.unlockedVaults.length >= 10 ? 'victory' : 'lobby'
   );
-  
   const [mascotState, setMascotState] = useState<'idle' | 'success' | 'failure' | 'boot'>('idle');
   const [transitioning, setTransitioning] = useState(false);
   const [nextScreen, setNextScreen] = useState<Screen | null>(null);
+  const [muteHovered, setMuteHovered] = useState(false);
 
   const switchScreen = (screen: Screen) => {
     setNextScreen(screen);
@@ -59,7 +60,7 @@ function App() {
     setMascotState('idle');
   };
 
-  const handleSelectVault = (id: number) => {
+  const handleSelectVault = (_id: number) => {
     switchScreen('challenge');
     setMascotState('idle');
   };
@@ -93,6 +94,11 @@ function App() {
     setMascotState('boot');
   };
 
+  const handleToggleMute = () => {
+    const newMuted = toggleMute();
+    setMuted(newMuted);
+  };
+
   return (
     <div className="relative min-h-screen bg-background text-foreground overflow-hidden font-sans">
       <ParticleBackground />
@@ -101,36 +107,43 @@ function App() {
 
       {transitioning && <GlitchTransition onComplete={handleTransitionComplete} />}
 
-      <button 
-        onClick={toggleMute}
-        className="fixed top-4 right-4 z-50 p-2 text-muted-foreground hover:text-primary transition-colors hover:drop-shadow-[0_0_8px_hsl(var(--primary))]"
+      {/* Mute button — reactive to state */}
+      <button
+        onClick={handleToggleMute}
+        onMouseEnter={() => setMuteHovered(true)}
+        onMouseLeave={() => setMuteHovered(false)}
+        className="fixed top-4 right-4 z-50 p-2 rounded transition-all duration-200"
+        style={{
+          color: muteHovered ? '#f6c411' : '#8a9ba8',
+          filter: muteHovered ? 'drop-shadow(0 0 8px rgba(246,196,17,0.8))' : 'none',
+          background: muteHovered ? 'rgba(246,196,17,0.08)' : 'transparent',
+          border: muteHovered ? '1px solid rgba(246,196,17,0.3)' : '1px solid transparent',
+        }}
+        aria-label={muted ? "Unmute" : "Mute"}
       >
-        {isMuted() ? <VolumeX size={24} /> : <Volume2 size={24} />}
+        {muted ? <VolumeX size={22} /> : <Volume2 size={22} />}
       </button>
 
       <div className="relative z-10 w-full h-full">
         {currentScreen === 'boot' && (
           <BootSequence onComplete={handleBootComplete} hasSavedProgress={hasProgress} />
         )}
-        
         {currentScreen === 'lobby' && (
-          <VaultLobby 
-            unlockedVaults={gameState.unlockedVaults} 
+          <VaultLobby
+            unlockedVaults={gameState.unlockedVaults}
             currentVault={gameState.currentVault}
             onSelectVault={handleSelectVault}
             onSelectLocked={handleSelectLockedVault}
           />
         )}
-        
         {currentScreen === 'challenge' && (
-          <VaultChallenge 
+          <VaultChallenge
             vaultId={gameState.currentVault}
             onBack={() => switchScreen('lobby')}
             onSuccess={handleVaultSuccess}
             onFailure={handleVaultFailure}
           />
         )}
-        
         {currentScreen === 'victory' && (
           <VictoryScreen onRestart={handleRestart} />
         )}
