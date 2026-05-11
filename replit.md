@@ -1,36 +1,42 @@
-# [Project name]
+# ChronoVault
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+A cinematic, full-screen browser puzzle game where players sequentially crack 10 classified underground vaults. Futuristic cartoon bunker aesthetic with a sarcastic robot mascot (GLITCH), animated vault doors, CRT effects, and dramatic unlocking cinematics.
 
 ## Run & Operate
 
-- `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
+- `pnpm --filter @workspace/chronovault run dev` — run the game (served via workflow)
+- `pnpm --filter @workspace/api-server run dev` — run the API server (not needed for game; port 5000)
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages
-- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- Required env: `DATABASE_URL` — Postgres connection string
 
 ## Stack
 
 - pnpm workspaces, Node.js 24, TypeScript 5.9
-- API: Express 5
-- DB: PostgreSQL + Drizzle ORM
-- Validation: Zod (`zod/v4`), `drizzle-zod`
-- API codegen: Orval (from OpenAPI spec)
-- Build: esbuild (CJS bundle)
+- Game: React + Vite + Tailwind CSS + Framer Motion
+- State: localStorage (no backend needed)
+- Fonts: Rajdhani (display) + Share Tech Mono (terminal/mono)
+- API: Express 5 (scaffolded, unused by game)
+- DB: PostgreSQL + Drizzle ORM (scaffolded, unused by game)
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- `artifacts/chronovault/` — the ChronoVault game frontend
+- `artifacts/chronovault/src/App.tsx` — main game state & screen router
+- `artifacts/chronovault/src/data/vaults.ts` — all 10 vault definitions (passwords, clue URLs, themes)
+- `artifacts/chronovault/src/hooks/useGameState.ts` — localStorage save system
+- `artifacts/chronovault/src/components/` — game screens and UI components
+- `artifacts/chronovault/src/index.css` — global bunker theme (dark palette, CRT, glitch keyframes)
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- Pure frontend, no backend — vault passwords and clue links are hardcoded in `vaults.ts`. Progress saved via localStorage.
+- Each vault has its own accent color/theme applied at runtime via inline styles on the challenge screen.
+- SVG mascot (GLITCH) avoids Framer Motion animating SVG presentation attributes (height, d) — uses React state + CSS transitions instead to avoid browser SVG parse errors.
+- CRT overlay at z-50 + scanline bar animated via CSS keyframes for immersive feel without performance cost.
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+ChronoVault is a 10-level password puzzle game. Players boot into a classified vault system, crack each vault's password sequentially, and are rewarded with cinematic vault-opening animations. GLITCH (the mascot) roasts failures and celebrates successes. Progress is saved to localStorage. Vault clues link out to Google Drive folders.
 
 ## User preferences
 
@@ -38,7 +44,9 @@ _Populate as you build — explicit user instructions worth remembering across s
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- Vault passwords are in `artifacts/chronovault/src/data/vaults.ts` — update `clueUrl` fields with real Google Drive folder links before deploying
+- The boot sequence animation takes ~4 seconds before the title + enter button appear
+- Always run `pnpm --filter @workspace/api-spec run codegen` after OpenAPI spec changes (not needed for current game-only build)
 
 ## Pointers
 

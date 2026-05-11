@@ -1,0 +1,147 @@
+Create a cinematic, full-screen browser game website called “ChronoVault” with a slightly cartoonish but high-stakes futuristic bunker aesthetic. The entire experience should feel like entering a classified underground vault system mixed with an arcade puzzle game and hacker movie UI. The player must sequentially unlock 10 different vaults, one after another, by correctly predicting or cracking passwords. Players MUST NOT be able to access or preview future vaults before unlocking the current one.
+
+Use this color palette consistently throughout the UI:
+
+Bunker — #111a1e (main background)
+Ripe Lemon — #f6c411 (highlight/glow/buttons)
+Pomegranate — #f33538 (danger/error/warnings)
+Iron — #d3d8dc (text/panels)
+
+STYLE + ATMOSPHERE:
+
+Full-screen immersive UI with no visible browser feel
+Cartoonish sci-fi bunker vibe
+Animated glowing interfaces
+Dramatic lighting and shadows
+Smooth cinematic transitions between vaults
+Gamified hacker-console aesthetic
+Futuristic sound-reactive feeling visuals
+Slightly goofy mascot energy mixed with tension
+UI inspired by escape rooms + game lobbies + futuristic vault doors
+
+CORE GAMEPLAY:
+
+The player starts in a “Vault Lobby”
+There are 10 vaults arranged sequentially
+Each vault has:
+A unique vault name
+A vault number
+A password challenge
+A clue button
+Its own theme and atmosphere
+Future vaults remain locked and hidden until previous vault is solved
+When a player enters the correct password:
+Trigger a CINEMATIC vault-opening sequence
+Massive vault door rotates/slides open
+Camera shake
+Sparks, steam, alarms, hydraulic effects
+Glowing yellow light spills from inside
+Transition dramatically into next vault
+Wrong password attempts should:
+Trigger funny trolling from the mascot
+Shake the UI slightly
+Flash red warning lights
+Play denial animation
+Display sarcastic voice-line style messages
+
+MASCOT:
+Create a recurring animated mascot character that follows the player through the game. The mascot should:
+
+Be funny, chaotic, and sarcastic
+Roast the player when they fail
+Celebrate dramatically when they succeed
+Appear in speech bubbles or animated side panels
+Have expressive animations
+Feel like a mix between a cartoon AI assistant and a gremlin bunker operator
+
+Examples of mascot messages:
+
+“BRO THAT PASSWORD WAS ACTUALLY EMBARRASSING 💀”
+“You really thought that would work?”
+“At this rate the vault will rust before you open it.”
+“WAIT… YOU GOT IT?! NAH.”
+
+VAULT STRUCTURE:
+Each vault should feel unique with its own codename and environment theme. Example vault names:
+
+Vault 01 — “Genesis Lock”
+Vault 02 — “Neon Cipher”
+Vault 03 — “Titan Core”
+Vault 04 — “Echo Sector”
+Vault 05 — “Crimson Relay”
+Vault 06 — “Frozen Circuit”
+Vault 07 — “Obsidian Protocol”
+Vault 08 — “Quantum Chamber”
+Vault 09 — “Zero Hour”
+Vault 10 — “Chrono Prime”
+
+UI REQUIREMENTS:
+
+Full-screen responsive layout
+No scrolling
+Large cinematic vault door centerpiece
+Password input styled like a hacker terminal
+Animated progress bar showing vault completion percentage
+Progress updates after every successful vault
+HUD-style top interface
+Animated particle background
+Mechanical loading effects
+Slight CRT/glitch effects
+Hover animations for all buttons
+Dynamic lighting pulses
+
+CLUE SYSTEM:
+Every vault must have a “CLUE” button.
+When clicked:
+
+It should automatically open/download a Google Drive folder link
+Style the clue button like a classified file access button
+Add hover glow animation
+Include folder opening sound effect feel
+
+ENDGAME:
+After completing all 10 vaults:
+
+Transition into a massive futuristic GAME LOBBY
+Show all vaults unlocked
+Display player completion status
+Include celebratory cinematic ending
+Giant glowing “CHRONOVAULT CLEARED” text
+Mascot gives final dramatic speech
+Add replay option
+Add animated holographic effects
+
+ANIMATIONS:
+
+Smooth Framer Motion style transitions
+Vault doors should feel HEAVY and mechanical
+Cinematic zoom-ins
+Screen flashes
+Steam/fog overlays
+Particle systems
+Button hover glow
+Typing animations
+Terminal boot-up effects
+
+EXTRA DETAILS:
+
+Add ambient bunker audio feel visually
+Add loading transitions between vaults
+Add glitch transitions during failures
+Add hidden easter eggs
+Add subtle lore text in backgrounds
+Add dramatic countdown moments in later vaults
+Make the whole thing feel like a playable cinematic experience instead of a normal website
+
+TECH STACK PREFERENCE:
+
+React + Tailwind CSS
+Framer Motion animations
+Fullscreen web app experience
+Modular vault components
+Dynamic state management for vault progression
+Local storage save system for progress
+
+GOAL:
+The final result should feel like:
+“A futuristic cartoon bunker escape game mixed with a cinematic hacker movie and arcade vault simulator.”
