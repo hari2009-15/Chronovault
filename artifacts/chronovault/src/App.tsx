@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
+import { AnimatePresence } from 'framer-motion';
 import { ParticleBackground } from "./components/ParticleBackground";
 import { Mascot } from "./components/Mascot";
+import { LoadingScreen } from "./components/LoadingScreen";
 import { BootSequence } from "./components/BootSequence";
 import { VaultLobby } from "./components/VaultLobby";
 import { VaultChallenge } from "./components/VaultChallenge";
@@ -10,23 +12,22 @@ import { useGameState } from "./hooks/useGameState";
 import { useAudio } from "./hooks/useAudio";
 import { Volume2, VolumeX } from "lucide-react";
 
-type Screen = 'boot' | 'lobby' | 'challenge' | 'victory';
+type Screen = 'loading' | 'boot' | 'lobby' | 'challenge' | 'victory';
 
 function App() {
   const { gameState, unlockVault, markBootSeen, resetProgress, hasProgress } = useGameState();
   const { toggleMute, isMuted, startAmbient, initCtx } = useAudio();
 
   const [muted, setMuted] = useState<boolean>(isMuted());
-  const [currentScreen, setCurrentScreen] = useState<Screen>(
-    !gameState.hasSeenBoot ? 'boot' :
-    gameState.unlockedVaults.length >= 10 ? 'victory' : 'lobby'
-  );
+  const [currentScreen, setCurrentScreen] = useState<Screen>('loading');
   const [mascotState, setMascotState] = useState<'idle' | 'success' | 'failure' | 'boot'>('idle');
   const [transitioning, setTransitioning] = useState(false);
+  const [transitionLabel, setTransitionLabel] = useState<string | undefined>(undefined);
   const [nextScreen, setNextScreen] = useState<Screen | null>(null);
   const [muteHovered, setMuteHovered] = useState(false);
 
-  const switchScreen = (screen: Screen) => {
+  const switchScreen = (screen: Screen, label?: string) => {
+    setTransitionLabel(label);
     setNextScreen(screen);
     setTransitioning(true);
   };
@@ -36,6 +37,7 @@ function App() {
       setCurrentScreen(nextScreen);
       setNextScreen(null);
     }
+    setTransitionLabel(undefined);
     setTransitioning(false);
   };
 
@@ -54,14 +56,21 @@ function App() {
     };
   }, [initCtx, startAmbient]);
 
+  const handleLoadingComplete = () => {
+    const target: Screen = !gameState.hasSeenBoot ? 'boot'
+      : gameState.unlockedVaults.length >= 10 ? 'victory'
+      : 'lobby';
+    switchScreen(target, 'INITIALIZING...');
+  };
+
   const handleBootComplete = () => {
     markBootSeen();
-    switchScreen('lobby');
+    switchScreen('lobby', 'ENTERING VAULT SYSTEM');
     setMascotState('idle');
   };
 
-  const handleSelectVault = (_id: number) => {
-    switchScreen('challenge');
+  const handleSelectVault = (id: number) => {
+    switchScreen('challenge', `ACCESSING VAULT ${String(id).padStart(2, '0')}`);
     setMascotState('idle');
   };
 
@@ -75,9 +84,9 @@ function App() {
     unlockVault(id);
     setTimeout(() => {
       if (id >= 10 || gameState.unlockedVaults.length >= 9) {
-        switchScreen('victory');
+        switchScreen('victory', 'ALL VAULTS BREACHED');
       } else {
-        switchScreen('lobby');
+        switchScreen('lobby', `VAULT ${String(id).padStart(2, '0')} CLEARED`);
       }
       setMascotState('idle');
     }, 4000);
@@ -90,7 +99,7 @@ function App() {
 
   const handleRestart = () => {
     resetProgress();
-    switchScreen('boot');
+    switchScreen('loading', 'RESETTING SYSTEMS');
     setMascotState('boot');
   };
 
@@ -101,13 +110,25 @@ function App() {
 
   return (
     <div className="relative min-h-screen bg-background text-foreground overflow-hidden font-sans">
+      {/* Loading screen sits above everything */}
+      <AnimatePresence>
+        {currentScreen === 'loading' && (
+          <LoadingScreen onComplete={handleLoadingComplete} />
+        )}
+      </AnimatePresence>
+
       <ParticleBackground />
       <div className="crt-overlay" />
       <div className="scanline" />
 
-      {transitioning && <GlitchTransition onComplete={handleTransitionComplete} />}
+      {transitioning && (
+        <GlitchTransition
+          onComplete={handleTransitionComplete}
+          label={transitionLabel}
+        />
+      )}
 
-      {/* Mute button — reactive to state */}
+      {/* Mute button */}
       <button
         onClick={handleToggleMute}
         onMouseEnter={() => setMuteHovered(true)}
@@ -139,7 +160,7 @@ function App() {
         {currentScreen === 'challenge' && (
           <VaultChallenge
             vaultId={gameState.currentVault}
-            onBack={() => switchScreen('lobby')}
+            onBack={() => switchScreen('lobby', 'RETURNING TO HQ')}
             onSuccess={handleVaultSuccess}
             onFailure={handleVaultFailure}
           />
@@ -149,7 +170,7 @@ function App() {
         )}
       </div>
 
-      {currentScreen !== 'victory' && (
+      {currentScreen !== 'victory' && currentScreen !== 'loading' && (
         <Mascot state={currentScreen === 'boot' ? 'boot' : mascotState} />
       )}
     </div>
